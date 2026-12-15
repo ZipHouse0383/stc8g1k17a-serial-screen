@@ -1,0 +1,7 @@
+{
+    "device": "stc8g",
+    "port": "COM6",
+    "baudrate": "115200",
+    "oscFreq": "24000",
+    "handshakeBaudrate": "2400"
+}

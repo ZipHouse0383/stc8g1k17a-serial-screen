@@ -1,0 +1,25 @@
+# IDE / local state
+/.vscode/launch.json
+/.settings
+/.eide/log
+/.eide.usr.ctx.json
+
+# Build outputs
+/build
+/bin
+/obj
+/out
+
+# EIDE templates
+*.ept
+*.eide-template
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+
+# OS files
+.DS_Store
+Thumbs.db

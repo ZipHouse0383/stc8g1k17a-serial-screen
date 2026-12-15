@@ -1,0 +1,825 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Serial Screen Menu Editor</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f4f5f2;
+  --surface: #ffffff;
+  --ink: #20231f;
+  --muted: #687069;
+  --line: #d8ddd7;
+  --accent: #176b4d;
+  --accent-soft: #e4f0e9;
+  --danger: #b52b32;
+  --danger-soft: #fff0f0;
+  --oled: #07100d;
+  --oled-ink: #c7ffe7;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  min-width: 320px;
+  background: var(--paper);
+  color: var(--ink);
+  font: 14px/1.45 Inter, Segoe UI, Arial, sans-serif;
+  letter-spacing: 0;
+}
+button, input, select { font: inherit; letter-spacing: 0; }
+button, .file-button {
+  min-height: 34px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 6px 10px;
+  cursor: pointer;
+}
+button:hover, .file-button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+button.primary { background: var(--accent); border-color: var(--accent); color: white; }
+button.danger { color: var(--danger); }
+button.icon { width: 34px; padding: 0; font-size: 17px; }
+button:disabled { cursor: not-allowed; opacity: .45; }
+.app-header {
+  min-height: 58px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 18px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+.brand { display: flex; align-items: baseline; gap: 10px; min-width: 0; }
+.brand h1 { margin: 0; font-size: 18px; font-weight: 700; white-space: nowrap; }
+.status { color: var(--muted); white-space: nowrap; }
+.status.invalid { color: var(--danger); }
+.header-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.file-button { display: inline-flex; align-items: center; }
+#file-input { display: none; }
+.workspace {
+  display: grid;
+  grid-template-columns: minmax(240px, 300px) minmax(330px, 1fr) minmax(300px, 390px);
+  min-height: calc(100vh - 59px);
+}
+.panel { min-width: 0; background: var(--surface); border-right: 1px solid var(--line); }
+.panel:last-child { border-right: 0; }
+.panel-head {
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--line);
+}
+.panel-head h2 { margin: 0; font-size: 14px; text-transform: uppercase; color: var(--muted); }
+.panel-body { padding: 14px; }
+.add-row { display: grid; grid-template-columns: 1fr 38px; gap: 7px; }
+select, input {
+  width: 100%;
+  min-height: 36px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: var(--surface);
+  color: var(--ink);
+  padding: 6px 8px;
+}
+.tree { margin: 14px -4px 0; padding: 0; list-style: none; }
+.tree ol { margin: 2px 0 2px 18px; padding: 0 0 0 8px; border-left: 1px solid var(--line); list-style: none; }
+.tree-item { margin: 2px 0; }
+.tree-select {
+  width: 100%;
+  min-height: 34px;
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) auto;
+  gap: 7px;
+  align-items: center;
+  border-color: transparent;
+  text-align: left;
+  padding: 5px 7px;
+}
+.tree-select.selected { background: var(--accent-soft); border-color: #a8cbb9; }
+.tree-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.type-tag { color: var(--muted); font-size: 11px; }
+.node-icon { text-align: center; color: var(--accent); font-weight: 700; }
+.form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; max-width: 760px; }
+.field { min-width: 0; }
+.field.full { grid-column: 1 / -1; }
+.field label { display: block; margin: 0 0 5px; color: var(--muted); font-size: 12px; font-weight: 600; }
+.field.invalid input, .field.invalid select { border-color: var(--danger); background: var(--danger-soft); }
+.checkbox { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.checkbox input { width: 17px; min-height: 17px; margin: 0; }
+.item-actions { display: flex; gap: 7px; align-items: center; }
+.empty { color: var(--muted); padding: 28px 0; text-align: center; }
+.preview-section + .preview-section { margin-top: 22px; }
+.preview-section h3 { margin: 0 0 9px; font-size: 13px; color: var(--muted); }
+.oled-shell { width: 100%; max-width: 344px; padding: 13px 14px; border: 5px solid #252925; border-radius: 7px; background: var(--oled); }
+.oled {
+  display: grid;
+  grid-template-rows: repeat(7, 1fr);
+  min-height: 168px;
+  color: var(--oled-ink);
+  font: 15px/1.55 Consolas, "Courier New", monospace;
+  letter-spacing: 0;
+}
+.oled-row { white-space: pre; overflow: hidden; }
+.oled-row.active { color: #07100d; background: var(--oled-ink); }
+.errors { margin: 0; padding: 0; list-style: none; }
+.errors li { margin: 0 0 8px; padding: 8px 9px; border-left: 3px solid var(--danger); background: var(--danger-soft); color: #762026; }
+.errors code { display: block; margin-bottom: 2px; color: var(--danger); font-size: 11px; }
+.valid-note { color: var(--accent); }
+@media (max-width: 980px) {
+  .workspace { grid-template-columns: 280px minmax(0, 1fr); }
+  .preview-panel { grid-column: 1 / -1; border-top: 1px solid var(--line); }
+  .preview-panel .panel-body { display: grid; grid-template-columns: minmax(280px, 360px) 1fr; gap: 24px; }
+}
+@media (max-width: 680px) {
+  .app-header { align-items: flex-start; flex-direction: column; }
+  .header-actions { width: 100%; justify-content: flex-start; }
+  .workspace { display: block; }
+  .panel { border-right: 0; border-bottom: 1px solid var(--line); }
+  .form-grid { grid-template-columns: 1fr; }
+  .field.full { grid-column: auto; }
+  .preview-panel .panel-body { display: block; }
+}
+</style>
+</head>
+<body>
+<header class="app-header">
+  <div class="brand">
+    <h1>Serial Screen Menu</h1>
+    <span id="status" class="status"></span>
+  </div>
+  <div class="header-actions">
+    <label class="file-button" for="file-input">&#8593; Import JSON</label>
+    <input id="file-input" type="file" accept="application/json,.json">
+    <button id="export-button" class="primary" type="button">&#8595; Export JSON</button>
+  </div>
+</header>
+<main class="workspace">
+  <section class="panel tree-panel">
+    <div class="panel-head"><h2>Menu Tree</h2></div>
+    <div class="panel-body">
+      <div class="add-row">
+        <select id="add-type" aria-label="New item type">
+          <option value="submenu">Submenu</option>
+          <option value="numeric">Numeric parameter</option>
+          <option value="text">Read-only text</option>
+          <option value="button">Command button</option>
+          <option value="measurement">Measurement entry</option>
+        </select>
+        <button id="add-button" class="icon" type="button" title="Add item" aria-label="Add item">+</button>
+      </div>
+      <div id="tree"></div>
+    </div>
+  </section>
+  <section class="panel editor-panel">
+    <div class="panel-head">
+      <h2>Item Properties</h2>
+      <div id="item-actions" class="item-actions"></div>
+    </div>
+    <div id="editor" class="panel-body"></div>
+  </section>
+  <aside class="panel preview-panel">
+    <div class="panel-head"><h2>Validation</h2></div>
+    <div class="panel-body">
+      <section class="preview-section">
+        <h3>OLED Preview - 7 x 21</h3>
+        <div class="oled-shell"><div id="oled" class="oled"></div></div>
+      </section>
+      <section class="preview-section">
+        <h3>Configuration Errors</h3>
+        <div id="errors"></div>
+      </section>
+    </div>
+  </aside>
+</main>
+<script type="application/json" id="initial-config">{
+  "version": 1,
+  "root": {
+    "id": "main",
+    "title": "Main Menu",
+    "items": [
+      {
+        "id": "measurements",
+        "type": "measurement",
+        "title": "Measurements"
+      },
+      {
+        "id": "output",
+        "type": "submenu",
+        "title": "Output Settings",
+        "items": [
+          {
+            "id": "setpoint",
+            "type": "numeric",
+            "title": "Setpoint",
+            "valueType": "int16",
+            "default": 100,
+            "min": -1000,
+            "max": 1000,
+            "target": "host",
+            "persist": false,
+            "key": "setpoint"
+          },
+          {
+            "id": "sample_count",
+            "type": "numeric",
+            "title": "Sample Count",
+            "valueType": "int32",
+            "default": 1024,
+            "min": 1,
+            "max": 1000000,
+            "target": "host",
+            "persist": false,
+            "key": "sample_count"
+          },
+          {
+            "id": "gain",
+            "type": "numeric",
+            "title": "Gain",
+            "valueType": "float32",
+            "default": 1.0,
+            "min": 0.001,
+            "max": 1000.0,
+            "target": "host",
+            "persist": false,
+            "key": "gain"
+          }
+        ]
+      },
+      {
+        "id": "screen",
+        "type": "submenu",
+        "title": "Screen Settings",
+        "items": [
+          {
+            "id": "contrast",
+            "type": "numeric",
+            "title": "Contrast (0-255)",
+            "valueType": "int16",
+            "default": 207,
+            "min": 0,
+            "max": 255,
+            "target": "local",
+            "persist": true,
+            "handler": "oled_contrast"
+          },
+          {
+            "id": "inverse",
+            "type": "numeric",
+            "title": "Inverse (0/1)",
+            "valueType": "int16",
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "target": "local",
+            "persist": true,
+            "handler": "oled_inverse"
+          },
+          {
+            "id": "page8_mask",
+            "type": "numeric",
+            "title": "Use 7 Rows (0/1)",
+            "valueType": "int16",
+            "default": 1,
+            "min": 0,
+            "max": 1,
+            "target": "local",
+            "persist": true,
+            "handler": "oled_page8mask"
+          },
+          {
+            "id": "animation_factor",
+            "type": "numeric",
+            "title": "Animation Factor",
+            "valueType": "int16",
+            "default": 4,
+            "min": 2,
+            "max": 16,
+            "target": "local",
+            "persist": true,
+            "handler": "render_animation_factor"
+          },
+          {
+            "id": "frame_interval",
+            "type": "numeric",
+            "title": "Frame Interval (ms)",
+            "valueType": "int16",
+            "default": 10,
+            "min": 1,
+            "max": 50,
+            "target": "local",
+            "persist": true,
+            "handler": "render_frame_interval"
+          }
+        ]
+      },
+      {
+        "id": "device_info",
+        "type": "submenu",
+        "title": "Device Info",
+        "items": [
+          {
+            "id": "module",
+            "type": "text",
+            "title": "Module: STC8G1K17A"
+          },
+          {
+            "id": "frequency",
+            "type": "text",
+            "title": "Frequency: 6MHz"
+          }
+        ]
+      },
+      {
+        "id": "start",
+        "type": "button",
+        "title": "Start Measurement",
+        "command": "start"
+      }
+    ]
+  }
+}
+</script>
+<script>
+"use strict";
+
+const TYPES = ["submenu", "numeric", "text", "button", "measurement"];
+const HANDLERS = {
+  "oled_contrast": { "valueType": "int16", "min": 0, "max": 255 },
+  "oled_oscfreq": { "valueType": "int16", "min": 0, "max": 15 },
+  "oled_inverse": { "valueType": "int16", "min": 0, "max": 1 },
+  "oled_page8mask": { "valueType": "int16", "min": 0, "max": 1 },
+  "render_animation_factor": { "valueType": "int16", "min": 2, "max": 16 },
+  "render_frame_interval": { "valueType": "int16", "min": 1, "max": 50 }
+};
+const HANDLER_NAMES = Object.keys(HANDLERS);
+const TYPE_ICONS = { submenu: ">", numeric: "#", text: "T", button: "!", measurement: "M" };
+const ITEM_FIELDS = ["id", "type", "title"];
+const ITEM_TYPE_FIELDS = {
+  submenu: ["items"],
+  numeric: ["valueType", "default", "min", "max", "target", "persist", "key", "handler"],
+  button: ["command"],
+  text: [],
+  measurement: []
+};
+const initialConfig = JSON.parse(document.getElementById("initial-config").textContent);
+
+let config = JSON.parse(JSON.stringify(initialConfig));
+let selected = config.root.items[0];
+let errors = [];
+let newCounter = 1;
+
+const treeElement = document.getElementById("tree");
+const editorElement = document.getElementById("editor");
+const actionsElement = document.getElementById("item-actions");
+const oledElement = document.getElementById("oled");
+const errorsElement = document.getElementById("errors");
+const statusElement = document.getElementById("status");
+const exportButton = document.getElementById("export-button");
+
+function isPrintable(value) {
+  return typeof value === "string" && /^[\x20-\x7e]*$/.test(value);
+}
+
+function storageLabel(value) {
+  let crc = 0xffffffff;
+  for (let index = 0; index < value.length; index += 1) {
+    crc ^= value.charCodeAt(index);
+    for (let bit = 0; bit < 8; bit += 1) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+  }
+  return ((crc ^ 0xffffffff) >>> 0) % 254 + 1;
+}
+
+function locate(target, items, parent = null) {
+  if (!items) items = config && config.root && Array.isArray(config.root.items) ? config.root.items : [];
+  for (let index = 0; index < items.length; index += 1) {
+    const item = items[index];
+    if (item === target) return { items, index, parent };
+    if (item.type === "submenu" && Array.isArray(item.items)) {
+      const nested = locate(target, item.items, item);
+      if (nested) return nested;
+    }
+  }
+  return null;
+}
+
+function applyDefaults(value) {
+  if (!value || !value.root || !Array.isArray(value.root.items)) return value;
+  const visit = items => items.forEach(item => {
+    if (item.type === "numeric" && typeof item.persist !== "boolean") item.persist = item.target === "local";
+    if (item.type === "submenu" && Array.isArray(item.items)) visit(item.items);
+  });
+  visit(value.root.items);
+  return value;
+}
+
+function applyHandlerDefaults(item, handler) {
+  const rule = HANDLERS[handler];
+  if (!rule) return;
+  item.valueType = rule.valueType;
+  item.min = rule.min;
+  item.max = rule.max;
+  if (typeof item.default !== "number" || !Number.isFinite(item.default)) item.default = rule.min;
+  else if (item.default < rule.min) item.default = rule.min;
+  else if (item.default > rule.max) item.default = rule.max;
+}
+
+function walk(items, callback, path = "$.root.items") {
+  items.forEach((item, index) => {
+    const itemPath = `${path}[${index}]`;
+    callback(item, itemPath);
+    if (item.type === "submenu" && Array.isArray(item.items)) walk(item.items, callback, `${itemPath}.items`);
+  });
+}
+
+function validate() {
+  const foundIds = new Set([config && config.root && config.root.id]);
+  const foundKeys = new Set();
+  const foundStorageLabels = new Map();
+  const limits = { int16: [-32768, 32767], int32: [-2147483648, 2147483647], float32: null };
+  let measurements = 0;
+  errors = [];
+  const addError = (path, message) => errors.push({ path, message });
+
+  if (!config || typeof config !== "object" || Array.isArray(config)) {
+    addError("$.version", "Version must be 1");
+    addError("$.root", "Root menu is required");
+    return;
+  }
+  if (typeof config.version !== "number" || config.version !== 1) addError("$.version", "Version must be 1");
+  Object.keys(config).forEach(key => {
+    if (key !== "version" && key !== "root") addError(`$.${key}`, "Unknown field");
+  });
+  if (!config.root || typeof config.root !== "object" || Array.isArray(config.root)) {
+    addError("$.root", "Root menu is required");
+    return;
+  }
+  Object.keys(config.root).forEach(key => {
+    if (key !== "id" && key !== "title" && key !== "items") addError(`$.root.${key}`, "Unknown field");
+  });
+  if (!/^[a-z][a-z0-9_]*$/.test(config.root.id || "")) addError("$.root.id", "Use lower-case letters, digits and underscores");
+  if (!isPrintable(config.root.title) || !config.root.title || config.root.title.length > 20) addError("$.root.title", "Title must be 1-20 printable ASCII characters");
+  if (!Array.isArray(config.root.items) || !config.root.items.length) {
+    addError("$.root.items", "Root menu needs at least one item");
+    return;
+  }
+
+  walk(config.root.items, (item, path) => {
+    const allowedFields = new Set(ITEM_FIELDS);
+    ITEM_TYPE_FIELDS[item.type]?.forEach(name => allowedFields.add(name));
+    if (Object.hasOwn(item, "items")) allowedFields.add("items");
+    Object.keys(item).forEach(key => {
+      if (!allowedFields.has(key)) addError(`${path}.${key}`, "Unknown field");
+    });
+    if (!/^[a-z][a-z0-9_]*$/.test(item.id || "")) addError(`${path}.id`, "Use lower-case letters, digits and underscores");
+    else if (foundIds.has(item.id)) addError(`${path}.id`, "ID must be unique");
+    else foundIds.add(item.id);
+    if (!TYPES.includes(item.type)) addError(`${path}.type`, "Unknown item type");
+    if (!isPrintable(item.title) || !item.title || item.title.length > 20) addError(`${path}.title`, "Title must be 1-20 printable ASCII characters");
+
+    if (item.type === "submenu" && (!Array.isArray(item.items) || !item.items.length)) addError(`${path}.items`, "Submenu needs at least one item");
+    if (item.type !== "submenu" && Object.hasOwn(item, "items")) addError(`${path}.items`, "Only submenus can contain items");
+    if (item.type === "measurement") measurements += 1;
+    if (item.type === "button" && (!isPrintable(item.command) || !item.command || item.command.length > 61)) addError(`${path}.command`, "Command must be 1-61 printable ASCII characters");
+    if (item.type !== "numeric") return;
+
+    if (!Object.hasOwn(limits, item.valueType)) addError(`${path}.valueType`, "Select a numeric type");
+    const range = limits[item.valueType];
+    ["default", "min", "max"].forEach(name => {
+      if (!Object.hasOwn(item, name) && name !== "default") return;
+      const value = item[name];
+      if (typeof value !== "number" || !Number.isFinite(value)) addError(`${path}.${name}`, "Enter a finite number");
+      else if (item.valueType === "float32") {
+        if (!Number.isFinite(Math.fround(value))) addError(`${path}.${name}`, "Value exceeds float32");
+      } else if (range && (value < range[0] || value > range[1])) addError(`${path}.${name}`, `Value exceeds ${item.valueType}`);
+      else if (!Number.isInteger(value)) addError(`${path}.${name}`, "Integer type requires an integer value");
+    });
+    if (Object.hasOwn(item, "min") && Object.hasOwn(item, "max") && item.min > item.max) addError(path, "Minimum cannot exceed maximum");
+    if (Object.hasOwn(item, "min") && item.default < item.min) addError(`${path}.default`, "Default is below minimum");
+    if (Object.hasOwn(item, "max") && item.default > item.max) addError(`${path}.default`, "Default is above maximum");
+    if (typeof item.persist !== "boolean") addError(`${path}.persist`, "Persistence must be enabled or disabled");
+    else if (item.persist && /^[a-z][a-z0-9_]*$/.test(item.id || "")) {
+      const label = storageLabel(item.id);
+      if (foundStorageLabels.has(label)) addError(`${path}.id`, `EEPROM label collides with ${foundStorageLabels.get(label)}`);
+      else foundStorageLabels.set(label, item.id);
+    }
+    if (item.target === "host") {
+      if (!/^[A-Za-z_][A-Za-z0-9_.-]{0,39}$/.test(item.key || "")) addError(`${path}.key`, "Key format is invalid or longer than 40 characters");
+      else if (foundKeys.has(item.key)) addError(`${path}.key`, "Host key must be unique");
+      else foundKeys.add(item.key);
+      if (Object.hasOwn(item, "handler")) addError(`${path}.handler`, "Host parameters cannot contain a local handler");
+    } else if (item.target === "local") {
+      const handler = HANDLERS[item.handler];
+      if (!handler) addError(`${path}.handler`, "Select a supported local handler");
+      else {
+        if (item.valueType !== handler.valueType) addError(`${path}.valueType`, `${item.handler} only supports ${handler.valueType}`);
+        if (!Object.hasOwn(item, "min") || item.min < handler.min) addError(`${path}.min`, `Minimum must be within ${handler.min}..${handler.max}`);
+        if (!Object.hasOwn(item, "max") || item.max > handler.max) addError(`${path}.max`, `Maximum must be within ${handler.min}..${handler.max}`);
+      }
+      if (Object.hasOwn(item, "key")) addError(`${path}.key`, "Local parameters cannot contain a host key");
+    } else addError(`${path}.target`, "Target must be host or local");
+  });
+  if (measurements !== 1) addError("$.root", "Configuration must contain exactly one measurement entry");
+}
+
+function makeField(label, key, value, options = {}) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "field" + (options.full ? " full" : "");
+  const labelElement = document.createElement("label");
+  labelElement.textContent = label;
+  const input = document.createElement(options.select ? "select" : "input");
+  input.dataset.field = key;
+  if (options.select) {
+    options.select.forEach(optionValue => {
+      const option = document.createElement("option");
+      option.value = optionValue;
+      option.textContent = optionValue;
+      input.append(option);
+    });
+    input.value = value;
+  } else {
+    input.type = options.type || "text";
+    input.value = value ?? "";
+  }
+  input.addEventListener("input", () => {
+    if (options.number) {
+      if (input.value === "" && options.optional) delete selected[key];
+      else selected[key] = Number(input.value);
+    } else {
+      selected[key] = input.value;
+      if (key === "target" && input.value === "host") {
+        delete selected.handler;
+        if (!selected.key) selected.key = selected.id;
+        selected.persist = false;
+      } else if (key === "target" && input.value === "local") {
+        delete selected.key;
+        if (!Object.hasOwn(HANDLERS, selected.handler)) selected.handler = HANDLER_NAMES[0];
+        applyHandlerDefaults(selected, selected.handler);
+        selected.persist = true;
+      } else if (key === "handler") {
+        applyHandlerDefaults(selected, input.value);
+      }
+    }
+    refresh({ rebuildEditor: Boolean(options.select) });
+  });
+  wrapper.append(labelElement, input);
+  return wrapper;
+}
+
+function makeCheckbox(label, key, value) {
+  const wrapper = document.createElement("div");
+  wrapper.className = "field";
+  const row = document.createElement("label");
+  row.className = "checkbox";
+  const input = document.createElement("input");
+  input.type = "checkbox";
+  input.checked = Boolean(value);
+  input.dataset.field = key;
+  input.addEventListener("change", () => { selected[key] = input.checked; refresh({ rebuildEditor: false }); });
+  row.append(input, document.createTextNode(label));
+  wrapper.append(row);
+  return wrapper;
+}
+
+function renderTree() {
+  if (!config || !config.root || typeof config.root !== "object" || !Array.isArray(config.root.items)) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "Root menu is unavailable";
+    treeElement.replaceChildren(empty);
+    return;
+  }
+  const rootButton = document.createElement("button");
+  rootButton.type = "button";
+  rootButton.className = "tree-select" + (selected === config.root ? " selected" : "");
+  rootButton.dataset.itemId = "root";
+  const rootIcon = document.createElement("span");
+  rootIcon.className = "node-icon";
+  rootIcon.textContent = "/";
+  const rootTitle = document.createElement("span");
+  rootTitle.className = "tree-title";
+  rootTitle.textContent = config.root.title || "Root menu";
+  const rootType = document.createElement("span");
+  rootType.className = "type-tag";
+  rootType.textContent = "root";
+  rootButton.append(rootIcon, rootTitle, rootType);
+  rootButton.addEventListener("click", () => { selected = config.root; refresh(); });
+  const rootList = document.createElement("ol");
+  rootList.className = "tree";
+  const appendItems = (items, list) => items.forEach(item => {
+    const entry = document.createElement("li");
+    entry.className = "tree-item";
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "tree-select" + (item === selected ? " selected" : "");
+    button.dataset.itemId = item.id || "invalid";
+    const icon = document.createElement("span");
+    icon.className = "node-icon";
+    icon.textContent = TYPE_ICONS[item.type] || "?";
+    const title = document.createElement("span");
+    title.className = "tree-title";
+    title.textContent = item.title || "Untitled";
+    const type = document.createElement("span");
+    type.className = "type-tag";
+    type.textContent = item.type;
+    button.append(icon, title, type);
+    button.addEventListener("click", () => { selected = item; refresh(); });
+    entry.append(button);
+    if (item.type === "submenu" && Array.isArray(item.items)) {
+      const nested = document.createElement("ol");
+      appendItems(item.items, nested);
+      entry.append(nested);
+    }
+    list.append(entry);
+  });
+  appendItems(config.root.items, rootList);
+  treeElement.replaceChildren(rootButton, rootList);
+}
+
+function renderEditor() {
+  actionsElement.replaceChildren();
+  editorElement.replaceChildren();
+  if (!selected) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "Select a menu item";
+    editorElement.append(empty);
+    return;
+  }
+  if (selected === config.root) {
+    const rootForm = document.createElement("div");
+    rootForm.className = "form-grid";
+    rootForm.append(makeField("Root ID", "id", selected.id), makeField("Root title", "title", selected.title));
+    editorElement.append(rootForm);
+    return;
+  }
+  const location = locate(selected);
+  const up = document.createElement("button");
+  up.className = "icon";
+  up.type = "button";
+  up.title = "Move up";
+  up.setAttribute("aria-label", "Move up");
+  up.textContent = "\u2191";
+  up.disabled = !location || location.index === 0;
+  up.addEventListener("click", () => { location.items.splice(location.index - 1, 0, location.items.splice(location.index, 1)[0]); refresh(); });
+  const down = document.createElement("button");
+  down.className = "icon";
+  down.type = "button";
+  down.title = "Move down";
+  down.setAttribute("aria-label", "Move down");
+  down.textContent = "\u2193";
+  down.disabled = !location || location.index === location.items.length - 1;
+  down.addEventListener("click", () => { location.items.splice(location.index + 1, 0, location.items.splice(location.index, 1)[0]); refresh(); });
+  const remove = document.createElement("button");
+  remove.className = "danger";
+  remove.type = "button";
+  remove.textContent = "Delete";
+  remove.addEventListener("click", () => {
+    location.items.splice(location.index, 1);
+    selected = location.items[location.index] || location.items[location.index - 1] || location.parent || config.root.items[0] || null;
+    refresh();
+  });
+  actionsElement.append(up, down, remove);
+
+  const form = document.createElement("div");
+  form.className = "form-grid";
+  form.append(makeField("ID", "id", selected.id), makeField("Title", "title", selected.title));
+  if (selected.type === "numeric") {
+    form.append(
+      makeField("Value type", "valueType", selected.valueType, { select: ["int16", "int32", "float32"] }),
+      makeField("Target", "target", selected.target, { select: ["host", "local"] }),
+      makeField("Default", "default", selected.default, { type: "number", number: true }),
+      makeCheckbox("Save in EEPROM", "persist", selected.persist),
+      makeField("Minimum", "min", selected.min, { type: "number", number: true, optional: true }),
+      makeField("Maximum", "max", selected.max, { type: "number", number: true, optional: true })
+    );
+    if (selected.target === "host") form.append(makeField("Host key", "key", selected.key, { full: true }));
+    else form.append(makeField("Local handler", "handler", selected.handler, { select: HANDLER_NAMES, full: true }));
+  } else if (selected.type === "button") {
+    form.append(makeField("ASCII command", "command", selected.command, { full: true }));
+  }
+  editorElement.append(form);
+}
+
+function renderPreview() {
+  let items = config && config.root && Array.isArray(config.root.items) ? config.root.items : [];
+  let active = selected;
+  if (selected) {
+    const location = locate(selected);
+    if (selected === config.root) active = items[0];
+    else if (selected.type === "submenu") {
+      items = selected.items || [];
+      active = items[0];
+    }
+    else if (location) items = location.items;
+  }
+  oledElement.replaceChildren();
+  for (let row = 0; row < 7; row += 1) {
+    const line = document.createElement("div");
+    line.className = "oled-row";
+    const title = items[row] ? String(items[row].title || "") : "";
+    line.textContent = title.slice(0, 20).padEnd(20, " ") + (items[row] === active ? "<" : " ");
+    oledElement.append(line);
+  }
+}
+
+function renderErrors() {
+  exportButton.disabled = errors.length > 0;
+  statusElement.textContent = errors.length ? `${errors.length} error${errors.length === 1 ? "" : "s"}` : "Valid configuration";
+  statusElement.className = "status" + (errors.length ? " invalid" : "");
+  if (!errors.length) {
+    const note = document.createElement("div");
+    note.className = "valid-note";
+    note.textContent = "Ready to export";
+    errorsElement.replaceChildren(note);
+    return;
+  }
+  const list = document.createElement("ul");
+  list.className = "errors";
+  errors.forEach(error => {
+    const item = document.createElement("li");
+    const path = document.createElement("code");
+    path.textContent = error.path;
+    item.append(path, document.createTextNode(error.message));
+    list.append(item);
+  });
+  errorsElement.replaceChildren(list);
+}
+
+function refresh({ rebuildEditor = true } = {}) {
+  validate();
+  document.getElementById("add-button").disabled = !config || !config.root || !Array.isArray(config.root.items);
+  renderTree();
+  if (rebuildEditor) renderEditor();
+  renderPreview();
+  renderErrors();
+}
+
+function defaultItem(type) {
+  const id = `new_item_${newCounter++}`;
+  if (type === "submenu") return { id, type, title: "New Submenu", items: [] };
+  if (type === "numeric") return { id, type, title: "New Parameter", valueType: "int16", default: 0, target: "host", persist: false, key: id };
+  if (type === "button") return { id, type, title: "New Command", command: "command" };
+  if (type === "measurement") return { id, type, title: "Measurements" };
+  return { id, type: "text", title: "New Text" };
+}
+
+document.getElementById("add-button").addEventListener("click", () => {
+  if (!config || !config.root || !Array.isArray(config.root.items)) return;
+  const type = document.getElementById("add-type").value;
+  const item = defaultItem(type);
+  let destination = config.root.items;
+  if (selected) {
+    if (selected.type === "submenu") destination = selected.items;
+    else {
+      const location = locate(selected);
+      if (location) destination = location.items;
+    }
+  }
+  destination.push(item);
+  selected = item;
+  refresh();
+});
+
+document.getElementById("file-input").addEventListener("change", event => {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.addEventListener("load", () => {
+    try {
+      const imported = JSON.parse(reader.result);
+      config = applyDefaults(imported);
+      selected = config && config.root && Array.isArray(config.root.items) ? config.root.items[0] || null : null;
+      refresh();
+    } catch (error) {
+      errors = [{ path: "$", message: "Invalid JSON: " + error.message }];
+      renderErrors();
+    }
+  });
+  reader.readAsText(file);
+  event.target.value = "";
+});
+
+exportButton.addEventListener("click", () => {
+  validate();
+  if (errors.length) { renderErrors(); return; }
+  const blob = new Blob([JSON.stringify(config, null, 2) + "\n"], { type: "application/json" });
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(blob);
+  link.download = "menu.json";
+  link.click();
+  URL.revokeObjectURL(link.href);
+});
+
+refresh();
+</script>
+</body>
+</html>

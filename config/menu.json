@@ -1,0 +1,147 @@
+{
+  "version": 1,
+  "root": {
+    "id": "main",
+    "title": "Main Menu",
+    "items": [
+      {
+        "id": "measurements",
+        "type": "measurement",
+        "title": "Measurements"
+      },
+      {
+        "id": "output",
+        "type": "submenu",
+        "title": "Output Settings",
+        "items": [
+          {
+            "id": "setpoint",
+            "type": "numeric",
+            "title": "Setpoint",
+            "valueType": "int16",
+            "default": 100,
+            "min": -1000,
+            "max": 1000,
+            "target": "host",
+            "persist": false,
+            "key": "setpoint"
+          },
+          {
+            "id": "sample_count",
+            "type": "numeric",
+            "title": "Sample Count",
+            "valueType": "int32",
+            "default": 1024,
+            "min": 1,
+            "max": 1000000,
+            "target": "host",
+            "persist": false,
+            "key": "sample_count"
+          },
+          {
+            "id": "gain",
+            "type": "numeric",
+            "title": "Gain",
+            "valueType": "float32",
+            "default": 1.0,
+            "min": 0.001,
+            "max": 1000.0,
+            "target": "host",
+            "persist": false,
+            "key": "gain"
+          }
+        ]
+      },
+      {
+        "id": "screen",
+        "type": "submenu",
+        "title": "Screen Settings",
+        "items": [
+          {
+            "id": "contrast",
+            "type": "numeric",
+            "title": "Contrast (0-255)",
+            "valueType": "int16",
+            "default": 207,
+            "min": 0,
+            "max": 255,
+            "target": "local",
+            "persist": true,
+            "handler": "oled_contrast"
+          },
+          {
+            "id": "inverse",
+            "type": "numeric",
+            "title": "Inverse (0/1)",
+            "valueType": "int16",
+            "default": 0,
+            "min": 0,
+            "max": 1,
+            "target": "local",
+            "persist": true,
+            "handler": "oled_inverse"
+          },
+          {
+            "id": "page8_mask",
+            "type": "numeric",
+            "title": "Use 7 Rows (0/1)",
+            "valueType": "int16",
+            "default": 1,
+            "min": 0,
+            "max": 1,
+            "target": "local",
+            "persist": true,
+            "handler": "oled_page8mask"
+          },
+          {
+            "id": "animation_factor",
+            "type": "numeric",
+            "title": "Animation Factor",
+            "valueType": "int16",
+            "default": 4,
+            "min": 2,
+            "max": 16,
+            "target": "local",
+            "persist": true,
+            "handler": "render_animation_factor"
+          },
+          {
+            "id": "frame_interval",
+            "type": "numeric",
+            "title": "Frame Interval (ms)",
+            "valueType": "int16",
+            "default": 10,
+            "min": 1,
+            "max": 50,
+            "target": "local",
+            "persist": true,
+            "handler": "render_frame_interval"
+          }
+        ]
+      },
+      {
+        "id": "device_info",
+        "type": "submenu",
+        "title": "Device Info",
+        "items": [
+          {
+            "id": "module",
+            "type": "text",
+            "title": "Module: STC8G1K17A"
+          },
+          {
+            "id": "frequency",
+            "type": "text",
+            "title": "Frequency: 6MHz"
+          }
+        ]
+      },
+      {
+        "id": "start",
+        "type": "button",
+        "title": "Start Measurement",
+        "command": "start"
+      }
+    ]
+  }
+}
